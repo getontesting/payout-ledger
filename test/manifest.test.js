@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, rmSync, writeFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 
 // The manifest is the contract with Forge: a typo here fails at deploy time
 // with a confusing error. These checks catch the mistakes that matter
@@ -16,14 +17,26 @@ function entries(name) {
 }
 
 test("manifest passes Atlassian's own validator", async () => {
-  // Validate the real file on disk: the official schema knows every module
-  // and property, so this catches typos our own checks would miss.
-  const result = await validate(false);
-  assert.equal(
-    result.success,
-    true,
-    `manifest errors: ${JSON.stringify(result.errors ?? [], null, 2)}`,
-  );
+  // Validate the real manifest against the published official schema: it
+  // knows every module and property, so this catches typos our own checks
+  // would miss. The npm package lags the Forge service and does not know
+  // app.rovo yet, so a temporary copy without it is validated, and app.rovo
+  // is checked separately below.
+  const source = readFileSync(new URL("../manifest.yml", import.meta.url), "utf8");
+  const parsed = yaml.parse(source);
+  delete parsed.app.rovo;
+  const tempPath = new URL("../.manifest-validation.yml", import.meta.url);
+  writeFileSync(tempPath, yaml.stringify(parsed));
+  try {
+    const result = await validate(false, fileURLToPath(tempPath));
+    assert.equal(
+      result.success,
+      true,
+      `manifest errors: ${JSON.stringify(result.errors ?? [], null, 2)}`,
+    );
+  } finally {
+    rmSync(tempPath);
+  }
 });
 
 test("manifest has app, modules and permissions", () => {
@@ -92,11 +105,13 @@ test("resources referenced by modules exist", () => {
   }
 });
 
-test("app.rovo metadata respects the documented limits when present", () => {
+test("app.rovo metadata respects the documented limits", () => {
   const rovo = manifest.app.rovo;
-  // Required for rovo:mcp apps from Jan 5 2027; not yet supported by the
-  // installed Forge CLI, so the manifest documents it as a commented step.
-  if (!rovo) return;
+  // Required when using rovo:mcp modules (enforced from 5 Jan 2027). The
+  // published @forge/manifest schema lags the service, which is why the
+  // validator test above strips this block before validating.
+  assert.ok(rovo, "app.rovo is required when rovo:mcp is declared");
   assert.ok(rovo.tag.length <= 8, "tag is at most 8 characters");
   assert.ok(rovo.description.length <= 100, "description is at most 100 characters");
+  assert.ok(Array.isArray(rovo.keywords) && rovo.keywords.length > 0, "keywords are required");
 });

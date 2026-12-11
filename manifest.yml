@@ -1,17 +1,19 @@
 # app.id is assigned by `forge register`; replace the placeholder below with
 # the real ID printed by the CLI (it is safe to commit, it is not a secret).
 app:
-  id: "ari:cloud:ecosystem::app/00000000-0000-0000-0000-000000000000"
+  id: ari:cloud:ecosystem::app/7d8c8b54-e32c-4324-b200-3145debadeba
   runtime:
     name: nodejs22.x
-  # NOTE: from January 5, 2027, apps with a rovo:mcp module must also declare
-  # app.rovo metadata (tag <= 8 chars, description <= 100 chars). The Forge
-  # CLI at the time of writing (16.1.0) rejects the field, so add it after
-  # upgrading the CLI:
-  # rovo:
-  #   tag: payout
-  #   description: Plan and audit multi-currency payouts for Celo stablecoin corridors.
-
+  rovo:
+    tag: payout
+    description: Plan and audit multi-currency payouts for Celo stablecoin corridors.
+    keywords:
+      - payout
+      - payroll
+      - stablecoin
+      - fx
+      - celo
+      - jira
 modules:
   jira:globalPage:
     - key: payout-ledger-global
@@ -33,7 +35,8 @@ modules:
   rovo:agent:
     - key: payout-ledger-agent
       name: Payout Ledger Agent
-      description: Plans multi-currency payouts and checks FX rates for Celo stablecoin corridors.
+      description: Plans multi-currency payouts and checks FX rates for Celo
+        stablecoin corridors.
       prompt: resource:agent-resources;prompts/agent-prompt.txt
       conversationStarters:
         - Plan payouts for a CSV batch
