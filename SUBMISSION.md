@@ -70,7 +70,7 @@ Forge, React, UI Kit 2, Atlassian MCP (`rovo:mcp`), Rovo agents, Node.js, BigInt
 
 ## Links
 
-- Repository: [fill in]
+- Repository: https://github.com/getontesting/payout-ledger
 - Installation link for judges: [fill in after `forge deploy`]
 - Demo video: [fill in after recording]
 

@@ -74,7 +74,7 @@ To deploy (needs your Atlassian login):
 
 ```bash
 npx @forge/cli login
-npx @forge/cli create --template ...   # or: register this app
+npx @forge/cli register        # writes the real app.id into manifest.yml
 npx @forge/cli deploy
 npx @forge/cli install --product jira
 ```
