@@ -45,9 +45,9 @@ record of what was sent.
 ## How I built it
 
 Forge (UI Kit 2 for the interface, `@forge/kvs` for storage, `@forge/api` for Jira REST), with
-money handled as scaled `BigInt` decimals instead of JavaScript numbers. 38 `node:test` tests
-cover the arithmetic, CSV edge cases, storage, the UI contract and Atlassian's own manifest
-validator.
+money handled as scaled `BigInt` decimals instead of JavaScript numbers. 45 `node:test` tests
+cover the arithmetic, CSV edge cases, storage, the Rovo/MCP action logic, the UI contract and
+Atlassian's own manifest validator.
 
 ## Challenges
 

@@ -13,7 +13,8 @@ import { kvs as storage } from "@forge/kvs";
 const Resolver = ResolverModule?.default ?? ResolverModule;
 import { parsePayoutCsv } from "./lib/csv.js";
 import { formatDecimal } from "./lib/money.js";
-import { checkRatePlausibility, planPayouts, PlanError, summarizePlan } from "./lib/payouts.js";
+import { corridorsListing, planFromCsv, rateCheck } from "./lib/actions.js";
+import { planPayouts, PlanError, summarizePlan } from "./lib/payouts.js";
 import {
   appendHistory,
   loadCorridors,
@@ -230,61 +231,24 @@ function actionContext(context) {
 export async function previewPlanAction(payload, context) {
   try {
     const corridors = validateCorridors(await corridorsFor(actionContext(context)));
-    const rows = parsePayoutCsv(payload?.csv);
-    const payouts = validatePayouts(
-      rows.map((row) => ({
-        recipient: row.recipient,
-        amount: row.amount,
-        corridor: row.corridor || corridors[0].id,
-        label: row.label,
-      })),
-    );
-    const plan = planPayouts({ corridors, payouts, settlementDecimals: 6 });
-    return {
-      summary: summarizePlan(plan),
-      settlement: plan.settlement,
-      total: formatDecimal(plan.grandTotal),
-      byRecipient: plan.byRecipient.map((entry) => ({
-        recipient: entry.recipient,
-        total: formatDecimal(entry.total),
-      })),
-      payouts: plan.lines.map((line) => ({
-        label: line.label,
-        recipient: line.recipient,
-        corridor: line.corridor,
-        settled: formatDecimal(line.settled),
-      })),
-    };
+    return planFromCsv({ corridors, csv: payload?.csv });
   } catch (error) {
-    if (error instanceof PlanError) return { error: error.message };
-    console.error(error);
-    return { error: "Unexpected error while planning payouts" };
+    return fail(error);
   }
 }
 
-export async function checkRateAction(payload) {
-  try {
-    const quoted = String(payload?.quotedRate ?? "").trim();
-    const reference = String(payload?.referenceRate ?? "").trim();
-    if (!quoted || !reference) return { error: "quotedRate and referenceRate are required" };
-    const maxPercent = String(payload?.maxDeviationPercent ?? "5").trim();
-    const maxDeviation = Number(maxPercent) / 100;
-    if (!Number.isFinite(maxDeviation) || maxDeviation <= 0) {
-      return { error: "maxDeviationPercent must be a positive number" };
-    }
-    return checkRatePlausibility(quoted, reference, maxDeviation);
-  } catch (error) {
-    if (error instanceof PlanError || error instanceof Error) return { error: error.message };
-    return { error: "Unexpected error while checking the rate" };
-  }
+export function checkRateAction(payload) {
+  return rateCheck({
+    quotedRate: payload?.quotedRate,
+    referenceRate: payload?.referenceRate,
+    maxDeviationPercent: payload?.maxDeviationPercent ?? "5",
+  });
 }
 
 export async function listCorridorsAction(payload, context) {
   try {
-    const corridors = await corridorsFor(actionContext(context));
-    return { corridors };
+    return corridorsListing(await corridorsFor(actionContext(context)));
   } catch (error) {
-    console.error(error);
-    return { error: "Unexpected error while listing corridors" };
+    return fail(error);
   }
 }

@@ -114,7 +114,9 @@ function CorridorsTab({ corridors, setCorridors, onSave, saving }) {
 function PlanTab({ issueKey, corridors, plan, setPlan, onSaved }) {
   const [csv, setCsv] = useState("");
   const [rows, setRows] = useState([]);
-  const [preview, setPreview] = useState(plan?.preview ?? null);
+  // A saved plan has the same display shape as a fresh preview, so reopening
+  // the issue shows the last saved plan instead of an empty panel.
+  const [preview, setPreview] = useState(plan ?? null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);

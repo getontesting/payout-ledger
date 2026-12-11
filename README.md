@@ -67,7 +67,7 @@ corridor configuration is shared by the installation, and history is capped at 5
 
 ```bash
 npm install
-npm test                      # 38 tests, no Atlassian account needed
+npm test                      # 45 tests, no Atlassian account needed
 ```
 
 To deploy (needs your Atlassian login):
@@ -84,7 +84,7 @@ replaced by the CLI.
 
 ## Tests
 
-`npm test` runs 38 tests with `node:test`, including:
+`npm test` runs 45 tests with `node:test`, including:
 
 - exact decimal arithmetic against cases where floats fail;
 - floor rounding and per-recipient grouping;
