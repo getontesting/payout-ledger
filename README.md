@@ -26,6 +26,7 @@ between is where money is lost:
 | Rovo agent `Payout Ledger Agent` | "Plan payouts for this CSV", "Is this FX rate plausible?", "Which corridors are configured?" |
 | MCP tools (`rovo:mcp`) | `preview-plan-action`, `check-rate-action`, `list-corridors-action` exposed to Rovo Studio agents and external MCP clients |
 | Jira comment | Every recorded payout becomes a comment with a CeloScan link, written as the user |
+| Daily scheduled trigger | Comments once on issues whose saved plan has had no payout after 3 days |
 
 The agent never sends a transaction and never claims it did: the person signs and sends; the app
 computes, checks and records.
@@ -48,12 +49,14 @@ Money is never a JavaScript number. `src/lib/money.js` works on scaled `BigInt`s
 ## Architecture
 
 ```
-manifest.yml            Forge modules: global page, issue panel, Rovo agent, 3 actions, MCP server
+manifest.yml            Forge modules: global page, issue panel, Rovo agent, 3 actions, MCP server,
+                        daily scheduled trigger
 src/index.js            Resolvers + Rovo action handlers (validation, storage, Jira comments)
 src/lib/money.js        Exact decimal arithmetic on BigInt
 src/lib/payouts.js      Corridor conversion, per-recipient totals, rate plausibility
 src/lib/csv.js          CSV parsing and address normalization
 src/lib/store.js        Plan/history/corridor persistence (storage injected, testable)
+src/lib/reminders.js    Stale-plan detection for the daily payout reminder
 src/lib/validate.js     Payload validation shared by resolver and UI
 src/frontend/index.jsx  UI Kit 2 interface (global page and issue panel)
 resource/agent/         Rovo agent prompt
@@ -67,7 +70,7 @@ corridor configuration is shared by the installation, and history is capped at 5
 
 ```bash
 npm install
-npm test                      # 45 tests, no Atlassian account needed
+npm test                      # 48 tests, no Atlassian account needed
 ```
 
 To deploy (needs your Atlassian login):
@@ -84,7 +87,7 @@ replaced by the CLI.
 
 ## Tests
 
-`npm test` runs 45 tests with `node:test`, including:
+`npm test` runs 48 tests with `node:test`, including:
 
 - exact decimal arithmetic against cases where floats fail;
 - floor rounding and per-recipient grouping;

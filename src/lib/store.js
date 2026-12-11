@@ -7,6 +7,7 @@
 export const PLAN_KEY_PREFIX = "plan:";
 export const CONFIG_KEY = "config:corridors";
 export const HISTORY_KEY_PREFIX = "history:";
+export const REMINDER_KEY_PREFIX = "reminder:";
 
 // Payout amounts are BigInts so no cent is ever lost, and JSON.stringify
 // refuses BigInt. Encode them with an explicit marker instead of turning

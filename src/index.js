@@ -23,6 +23,7 @@ import {
   saveCorridors,
   savePlan,
 } from "./lib/store.js";
+import { findStalePlans, markReminded } from "./lib/reminders.js";
 import { validateCorridors, validatePayouts } from "./lib/validate.js";
 
 const resolver = new Resolver();
@@ -51,6 +52,23 @@ function fail(error) {
   if (error instanceof PlanError) return { ok: false, error: error.message };
   console.error(error);
   return { ok: false, error: "Unexpected error. Check the app logs for details." };
+}
+
+// Posts an ADF comment as the user. Shared by the payout record and the
+// scheduled reminder so both write the same shape of comment.
+async function commentOnIssue(issueKey, text) {
+  const response = await requestJira(route`/rest/api/3/issue/${issueKey}/comment`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      body: {
+        type: "doc",
+        version: 1,
+        content: [{ type: "paragraph", content: [{ type: "text", text }] }],
+      },
+    }),
+  });
+  return response.ok;
 }
 
 resolver.define("getContext", async ({ context }) => {
@@ -173,18 +191,8 @@ resolver.define("recordPayout", async ({ payload, context }) => {
       `- Amount: ${amount}`,
       `- Transaction: https://celoscan.io/tx/${txHash.toLowerCase()}`,
     ].join("\n");
-    const response = await requestJira(route`/rest/api/3/issue/${issueKey}/comment`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        body: {
-          type: "doc",
-          version: 1,
-          content: [{ type: "paragraph", content: [{ type: "text", text: comment }] }],
-        },
-      }),
-    });
-    if (!response.ok) {
+    const commented = await commentOnIssue(issueKey, comment);
+    if (!commented) {
       // The payout is recorded even if commenting fails (e.g. read-only
       // permission); tell the user instead of pretending it worked.
       return { ok: true, commented: false, history };
@@ -250,5 +258,41 @@ export async function listCorridorsAction(payload, context) {
     return corridorsListing(await corridorsFor(actionContext(context)));
   } catch (error) {
     return fail(error);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Scheduled trigger: daily reminder for saved plans that were never paid.
+// ---------------------------------------------------------------------------
+
+export async function payoutReminder(request) {
+  const cloudId = request?.context?.cloudId ?? null;
+  if (!cloudId) return { ok: false, error: "No cloudId in the trigger context" };
+  try {
+    const stale = await findStalePlans(storage, cloudId);
+    let reminded = 0;
+    for (const entry of stale) {
+      const total = entry.plan?.grandTotal;
+      const totalText = typeof total === "string" ? `Total: ${total} ${entry.plan.settlement ?? ""}`.trim() : null;
+      const text = [
+        "Payout reminder",
+        "",
+        `A payout plan was saved ${entry.plan.savedAt?.slice(0, 10)} but no payout has been recorded.`,
+        totalText,
+        "Open Payout Ledger on this issue to review it, or record the sent transaction hash.",
+      ]
+        .filter(Boolean)
+        .join("\n");
+      // Only mark it reminded when the comment really landed, otherwise the
+      // next run retries instead of silently dropping the reminder.
+      if (await commentOnIssue(entry.issueKey, text)) {
+        await markReminded(storage, entry.reminderKey);
+        reminded += 1;
+      }
+    }
+    return { ok: true, checked: stale.length, reminded };
+  } catch (error) {
+    console.error(error);
+    return { ok: false, error: "Unexpected error while checking payout reminders" };
   }
 }

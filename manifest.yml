@@ -98,6 +98,11 @@ modules:
         - check-rate-action
         - list-corridors-action
 
+  scheduledTrigger:
+    - key: payout-reminder
+      function: payoutReminder
+      interval: day
+
   function:
     - key: resolver
       handler: index.handler
@@ -107,6 +112,8 @@ modules:
       handler: index.checkRateAction
     - key: listCorridorsAction
       handler: index.listCorridorsAction
+    - key: payoutReminder
+      handler: index.payoutReminder
 
 resources:
   - key: main
