@@ -1,0 +1,118 @@
+# app.id is assigned by `forge register`; replace the placeholder below with
+# the real ID printed by the CLI (it is safe to commit, it is not a secret).
+app:
+  id: "ari:cloud:ecosystem::app/00000000-0000-0000-0000-000000000000"
+  runtime:
+    name: nodejs22.x
+  # NOTE: from January 5, 2027, apps with a rovo:mcp module must also declare
+  # app.rovo metadata (tag <= 8 chars, description <= 100 chars). The Forge
+  # CLI at the time of writing (16.1.0) rejects the field, so add it after
+  # upgrading the CLI:
+  # rovo:
+  #   tag: payout
+  #   description: Plan and audit multi-currency payouts for Celo stablecoin corridors.
+
+modules:
+  jira:globalPage:
+    - key: payout-ledger-global
+      resource: main
+      resolver:
+        function: resolver
+      render: native
+      title: Payout Ledger
+
+  jira:issuePanel:
+    - key: payout-ledger-issue
+      resource: main
+      resolver:
+        function: resolver
+      render: native
+      title: Payout Ledger
+      icon: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
+
+  rovo:agent:
+    - key: payout-ledger-agent
+      name: Payout Ledger Agent
+      description: Plans multi-currency payouts and checks FX rates for Celo stablecoin corridors.
+      prompt: resource:agent-resources;prompts/agent-prompt.txt
+      conversationStarters:
+        - Plan payouts for a CSV batch
+        - Is this FX rate plausible?
+        - Which corridors are configured?
+      actions:
+        - preview-plan-action
+        - check-rate-action
+        - list-corridors-action
+
+  action:
+    - key: preview-plan-action
+      name: Preview payout plan
+      function: previewPlanAction
+      actionVerb: GET
+      description: |
+        Converts a payout batch into settlement amounts using the configured corridors and
+        returns per-recipient totals. Use this before any money moves.
+      inputs:
+        csv:
+          title: Payout CSV
+          type: string
+          required: true
+          description: "CSV with header row: recipient,amount,corridor,label"
+    - key: check-rate-action
+      name: Check FX rate plausibility
+      function: checkRateAction
+      actionVerb: GET
+      description: |
+        Compares a quoted FX rate against a reference rate and reports the deviation. Flags
+        token-scale mistakes before they become wrong payouts.
+      inputs:
+        quotedRate:
+          title: Quoted rate
+          type: string
+          required: true
+          description: "Settlement units per 1 source unit, e.g. 16325.5"
+        referenceRate:
+          title: Reference rate
+          type: string
+          required: true
+          description: "Known-good rate for the same pair"
+        maxDeviationPercent:
+          title: Max deviation %
+          type: string
+          required: false
+          description: "Allowed relative deviation, default 5"
+    - key: list-corridors-action
+      name: List corridors
+      function: listCorridorsAction
+      actionVerb: GET
+      description: Lists the configured corridors with their rates and fees.
+
+  rovo:mcp:
+    - key: payout-ledger-mcp
+      name: Payout Ledger MCP
+      tools:
+        - preview-plan-action
+        - check-rate-action
+        - list-corridors-action
+
+  function:
+    - key: resolver
+      handler: index.handler
+    - key: previewPlanAction
+      handler: index.previewPlanAction
+    - key: checkRateAction
+      handler: index.checkRateAction
+    - key: listCorridorsAction
+      handler: index.listCorridorsAction
+
+resources:
+  - key: main
+    path: src/frontend/index.jsx
+  - key: agent-resources
+    path: resource/agent
+
+permissions:
+  scopes:
+    - read:jira-work
+    - write:jira-work
+    - storage:app
